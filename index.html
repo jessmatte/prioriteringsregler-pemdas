@@ -1,0 +1,2034 @@
+<!DOCTYPE html>
+<html lang="sv" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prioriteringsregler</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        }
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100vh;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Vertical CSS Fraction bar */
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 0.25rem;
+      line-height: 1.2;
+    }
+    .frac-num {
+      padding: 0 0.55rem 0.18rem;
+      border-bottom: 2px solid currentColor;
+      text-align: center;
+      width: 100%;
+      white-space: nowrap;
+    }
+    .frac-den {
+      padding: 0.18rem 0.55rem 0;
+      text-align: center;
+      width: 100%;
+      white-space: nowrap;
+    }
+
+    /* Clickable operator symbols inside full expressions */
+    .op-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 2.15rem;
+      height: 2.25rem;
+      padding: 0 0.3rem;
+      margin: 0 0.12rem;
+      border-radius: 0.6rem;
+      border: 2px solid transparent;
+      background-color: rgba(148, 163, 184, 0.15);
+      font-weight: 500;
+      font-size: 1.6rem;
+      line-height: 1;
+      transition: all 0.14s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+    .op-btn:hover {
+      border-color: #6366f1;
+      background-color: rgba(99, 102, 241, 0.12);
+      transform: translateY(-1px);
+    }
+    .op-btn.op-exp {
+      min-width: 1.55rem;
+      height: 1.55rem;
+      font-size: 1.1rem;
+      vertical-align: super;
+      transform: translateY(-0.55rem);
+      margin-left: 0.04rem;
+      margin-right: 0.2rem;
+    }
+    .op-btn.op-exp:hover { transform: translateY(-0.65rem); }
+    .op-btn.op-selected {
+      border-color: #10b981;
+      background-color: rgba(16, 185, 129, 0.18);
+      color: #047857;
+    }
+    .dark .op-btn.op-selected { color: #6ee7b7; }
+    .op-btn.wrong-shake {
+      animation: shake 0.32s ease;
+      border-color: #ef4444;
+      background-color: rgba(239, 68, 68, 0.15);
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+
+    /* Drawers */
+    .drawer-panel {
+      position: fixed;
+      left: 16px;
+      top: 56px;
+      z-index: 40;
+      max-height: calc(100vh - 72px);
+      overflow-y: auto;
+      transition: transform 0.18s ease, opacity 0.18s ease;
+    }
+    .drawer-hidden {
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-8px) scale(0.98);
+    }
+    .drawer-visible {
+      pointer-events: auto;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    input::-webkit-outer-spin-button,
+    input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    /* Multiplication Table 3-color crosshair (zero transitions) */
+    #multGrid .mt-cell {
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    #multGrid .mt-corner {
+      background-color: #4f46e5;
+      color: #ffffff;
+      font-weight: 700;
+      cursor: default;
+    }
+    #multGrid .mt-hdr {
+      background-color: #eef2ff;
+      color: #4338ca;
+      font-weight: 700;
+      cursor: default;
+    }
+    .dark #multGrid .mt-hdr {
+      background-color: #1e1b4b;
+      color: #a5b4fc;
+    }
+    #multGrid .mt-hdr.mt-active-hdr {
+      background-color: #4f46e5;
+      color: #ffffff;
+    }
+    #multGrid .mt-body {
+      background-color: #ffffff;
+      color: #334155;
+      font-weight: 400;
+    }
+    .dark #multGrid .mt-body {
+      background-color: #0f172a;
+      color: #cbd5e1;
+    }
+    #multGrid .mt-body.mt-sq {
+      background-color: #fef3c7;
+      color: #92400e;
+      font-weight: 500;
+    }
+    .dark #multGrid .mt-body.mt-sq {
+      background-color: rgba(180, 83, 9, 0.28);
+      color: #fde68a;
+    }
+    #multGrid .mt-body.mt-active-line {
+      background-color: #e0e7ff;
+      color: #1e1b4b;
+    }
+    .dark #multGrid .mt-body.mt-active-line {
+      background-color: rgba(79, 70, 229, 0.32);
+      color: #e0e7ff;
+    }
+    #multGrid .mt-body.mt-active-hit {
+      background-color: #d97706;
+      color: #ffffff;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 flex flex-col">
+
+  <!-- 50px SINGLE-ROW HEADER -->
+  <header class="h-[50px] w-full shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur px-4 flex items-center justify-between gap-2 z-30">
+    <div class="flex items-center gap-2.5 shrink-0">
+      <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 6h16M4 12h10M4 18h6"/>
+          <path d="M18 11v8M15 16l3 3 3-3"/>
+        </svg>
+      </div>
+      <span class="font-bold text-base tracking-tight whitespace-nowrap">Prioriteringsregler</span>
+    </div>
+
+    <!-- Center: Pill-shaped phase tabs -->
+    <nav id="phaseTabs" class="flex items-center gap-1 overflow-x-auto py-1"></nav>
+
+    <!-- Right: Regler, Tabell, Theme toggle -->
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="btnRegler" type="button"
+        class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+        </svg>
+        Regler
+      </button>
+      <button id="btnTabell" type="button"
+        class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>
+        </svg>
+        Tabell
+      </button>
+      <button id="btnTheme" type="button" title="Byt tema"
+        class="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition flex items-center justify-center">
+        <svg class="w-4 h-4 text-amber-500 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+        </svg>
+        <svg class="w-4 h-4 text-slate-600 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE (100vh zero-scroll Chromebook fit) -->
+  <main class="flex-1 min-h-0 w-full flex items-center justify-center p-2.5 overflow-hidden">
+    <div class="w-full max-w-[1200px] h-full max-h-[650px] min-h-0 grid grid-cols-12 gap-3.5">
+
+      <!-- LEFT COLUMN (5 cols): Static Vertical PEMDAS Ladder OR 4 Empty Sort Slots -->
+      <section id="leftPanel" class="col-span-5 min-h-0 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-4 flex flex-col justify-between overflow-hidden">
+        <div class="min-h-0">
+          <div class="flex items-center justify-between mb-3">
+            <h2 id="leftTitle" class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Prioriteringstrappan</h2>
+            <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Steg för steg</span>
+          </div>
+
+          <!-- Static Vertical PEMDAS Ladder (no dimming/highlighting) -->
+          <div id="pemdasLadder" class="flex flex-col gap-2">
+            <div class="rounded-2xl border-2 p-3 border-violet-200 dark:border-violet-900/60 bg-violet-50/70 dark:bg-violet-950/30">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <span class="w-11 h-9 rounded-xl bg-violet-600 text-white font-bold text-base flex items-center justify-center shadow-sm">P</span>
+                  <div class="text-base font-medium text-slate-800 dark:text-slate-100"><span class="font-extrabold text-violet-700 dark:text-violet-400">P</span>arenteser</div>
+                </div>
+                <span class="text-xs font-semibold text-violet-700 dark:text-violet-300 bg-violet-100 dark:bg-violet-900/50 px-2.5 py-0.5 rounded-lg">1:a</span>
+              </div>
+            </div>
+
+            <div class="flex justify-center -my-1 text-slate-300 dark:text-slate-700">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M7 14l5 5 5-5"/></svg>
+            </div>
+
+            <div class="rounded-2xl border-2 p-3 border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/30">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <span class="w-11 h-9 rounded-xl bg-blue-600 text-white font-bold text-base flex items-center justify-center shadow-sm">E</span>
+                  <div class="text-base font-medium text-slate-800 dark:text-slate-100"><span class="font-extrabold text-blue-700 dark:text-blue-400">E</span>xponenter</div>
+                </div>
+                <span class="text-xs font-semibold text-blue-700 dark:text-blue-300 bg-blue-100 dark:bg-blue-900/50 px-2.5 py-0.5 rounded-lg">2:a</span>
+              </div>
+            </div>
+
+            <div class="flex justify-center -my-1 text-slate-300 dark:text-slate-700">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M7 14l5 5 5-5"/></svg>
+            </div>
+
+            <div class="rounded-2xl border-2 p-3 border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <span class="w-14 h-9 rounded-xl bg-emerald-600 text-white font-bold text-sm flex items-center justify-center shadow-sm">M / D</span>
+                  <div class="text-sm font-medium text-slate-800 dark:text-slate-100 leading-tight">
+                    <span class="font-extrabold text-emerald-700 dark:text-emerald-400">M</span>ultiplikation / <span class="font-extrabold text-emerald-700 dark:text-emerald-400">D</span>ivision
+                  </div>
+                </div>
+                <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/50 px-2.5 py-0.5 rounded-lg">3:e</span>
+              </div>
+            </div>
+
+            <div class="flex justify-center -my-1 text-slate-300 dark:text-slate-700">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M7 14l5 5 5-5"/></svg>
+            </div>
+
+            <div class="rounded-2xl border-2 p-3 border-amber-200 dark:border-amber-900/60 bg-amber-50/70 dark:bg-amber-950/30">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <span class="w-14 h-9 rounded-xl bg-amber-500 text-white font-bold text-sm flex items-center justify-center shadow-sm">A / S</span>
+                  <div class="text-sm font-medium text-slate-800 dark:text-slate-100 leading-tight">
+                    <span class="font-extrabold text-amber-700 dark:text-amber-400">A</span>ddition / <span class="font-extrabold text-amber-700 dark:text-amber-400">S</span>ubtraktion
+                  </div>
+                </div>
+                <span class="text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/50 px-2.5 py-0.5 rounded-lg">4:e</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive 4 Empty Slots (Phase 0 Sortera lösningsstegen) -->
+          <div id="sortSlotsContainer" class="hidden flex-col gap-2.5 mt-1"></div>
+        </div>
+
+        <div id="leftCallout" class="mt-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 p-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed text-left">
+          Multiplikation och division är på samma nivå. Addition och subtraktion är också på samma nivå. Då räknar du <strong class="text-slate-900 dark:text-white">från vänster till höger</strong>.
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN (7 cols): Practice Stage -->
+      <section id="rightPanel" class="col-span-7 min-h-0 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm px-5 py-4 flex flex-col justify-between overflow-hidden">
+        <!-- Top Bar -->
+        <div class="shrink-0 flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+          <div class="flex items-center gap-3">
+            <span id="phaseBadge" class="px-2.5 py-0.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold uppercase tracking-wider">Intro</span>
+            <div id="progressDots" class="flex items-center gap-1.5"></div>
+            <span id="scoreLabel" class="text-xs font-medium tabular-nums text-slate-600 dark:text-slate-300">0 / 5</span>
+          </div>
+          <span id="stepTag" class="hidden text-xs font-medium text-slate-500 dark:text-slate-400"></span>
+        </div>
+
+        <!-- Middle Content -->
+        <div class="flex-1 min-h-0 flex flex-col justify-start py-2.5 overflow-hidden">
+
+
+          <!-- Inline Example / Preview Box -->
+          <div id="inlineExampleBox" class="hidden mb-2.5 shrink-0"></div>
+
+          <!-- Question Prompt -->
+          <h1 id="questionPrompt" class="shrink-0 text-lg font-bold text-slate-900 dark:text-slate-100 mb-3 leading-snug text-left"></h1>
+
+          <!-- Interactive Workspace -->
+          <div id="interactionArea" class="w-full min-h-0 flex-1 flex flex-col justify-start overflow-hidden"></div>
+
+          <!-- Feedback Banner -->
+          <div id="feedbackBanner" class="hidden shrink-0 mt-2 rounded-2xl border px-3.5 py-2 text-sm font-medium leading-snug text-left"></div>
+        </div>
+
+        <!-- Bottom Action Bar -->
+        <div class="shrink-0 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+          <button id="btnStayPractice" type="button" class="hidden px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            Stanna och träna?
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="btnSubmit" type="button" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition">
+              Svara
+            </button>
+            <button id="btnNext" type="button" class="hidden px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
+              Nästa fråga →
+            </button>
+            <button id="btnNextPhase" type="button" class="hidden px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
+              Gå till nästa fas →
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- LEFT-ANCHORED DRAWER: REGLER -->
+  <aside id="drawerRegler" class="drawer-panel drawer-hidden w-[340px] max-w-[92vw] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-4">
+    <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+      <h3 class="font-bold text-sm">Regler — Prioriteringstrappan</h3>
+      <button type="button" data-close-drawer="drawerRegler" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-sm font-bold px-2 py-0.5 rounded-lg">✕</button>
+    </div>
+    <div class="flex flex-col gap-2 text-sm text-left">
+      <div class="flex items-center justify-between p-2.5 rounded-xl bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800">
+        <div class="font-medium"><span class="font-extrabold text-violet-700 dark:text-violet-400">P</span>arenteser</div>
+        <span class="text-xs font-semibold text-violet-700 dark:text-violet-300">1:a</span>
+      </div>
+      <div class="flex items-center justify-between p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800">
+        <div class="font-medium"><span class="font-extrabold text-blue-700 dark:text-blue-400">E</span>xponenter</div>
+        <span class="text-xs font-semibold text-blue-700 dark:text-blue-300">2:a</span>
+      </div>
+      <div class="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+        <div class="font-medium"><span class="font-extrabold text-emerald-700 dark:text-emerald-400">M</span>ultiplikation / <span class="font-extrabold text-emerald-700 dark:text-emerald-400">D</span>ivision</div>
+        <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">3:e</span>
+      </div>
+      <div class="flex items-center justify-between p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800">
+        <div class="font-medium"><span class="font-extrabold text-amber-700 dark:text-amber-400">A</span>ddition / <span class="font-extrabold text-amber-700 dark:text-amber-400">S</span>ubtraktion</div>
+        <span class="text-xs font-semibold text-amber-700 dark:text-amber-300">4:e</span>
+      </div>
+      <p class="text-xs text-slate-600 dark:text-slate-300 pt-1 leading-relaxed">
+        När multiplikation och division står bredvid varandra räknar du från vänster till höger. Samma sak gäller för addition och subtraktion.
+      </p>
+    </div>
+  </aside>
+
+  <!-- LEFT-ANCHORED DRAWER: MULTIPLIKATIONSTABELL -->
+  <aside id="drawerTabell" class="drawer-panel drawer-hidden w-[396px] max-w-[92vw] rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-4">
+    <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+      <h3 class="font-bold text-xs uppercase tracking-wider text-slate-600 dark:text-slate-300">MULTIPLIKATIONSTABELL (1–10)</h3>
+      <button type="button" data-close-drawer="drawerTabell" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-sm font-bold px-2 py-0.5 rounded-lg">✕</button>
+    </div>
+    <div id="multGrid" class="grid grid-cols-11 gap-0.5 text-[11px] tabular-nums text-center rounded-xl border border-slate-200 dark:border-slate-700 p-1 bg-slate-100/70 dark:bg-slate-800/50"></div>
+  </aside>
+
+  <!-- DIREKT 7/7 MASTERY POP-UP MODAL -->
+  <div id="masteryModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-md w-full rounded-3xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 p-7 text-center shadow-2xl">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-300 flex items-center justify-center text-3xl mb-4">🎉</div>
+      <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white mb-2">Bra jobbat!</h2>
+      <p class="text-base font-medium text-emerald-700 dark:text-emerald-300 mb-3">Visa för din lärare.</p>
+      <p class="text-sm text-slate-600 dark:text-slate-300 mb-6">Vill du gå vidare till utmaningsfasen?</p>
+      <div class="flex items-center justify-center gap-3">
+        <button id="btnModalStay" type="button" class="flex-1 px-4 py-2.5 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-sm font-bold transition">
+          Stanna och träna
+        </button>
+        <button id="btnModalGo" type="button" class="flex-1 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
+          Ja, gå till Utmaning →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULL-SCREEN LOCK OVERLAY (4 consecutive wrong answers) -->
+  <div id="lockOverlay" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="max-w-md w-full rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-7 text-center shadow-2xl">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-300 flex items-center justify-center text-2xl mb-4">✋</div>
+      <h2 class="text-xl font-extrabold mb-2">Dags för en liten paus</h2>
+      <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        Du har svarat fel flera gånger i rad. Räck upp handen och be din lärare om hjälp så löser ni nästa uppgift tillsammans!
+      </p>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'prioriteringsregler_progress_v14';
+      const THEME_KEY = 'prioriteringsregler_theme_v1';
+
+      // Penalty ONLY in Direkt (Phase 4, target 7)
+      const PHASES = [
+        { id: 0, key: 'intro', label: 'Intro', target: 5, penalty: false },
+        { id: 1, key: 'mdas', label: 'MDAS', target: 5, penalty: false },
+        { id: 2, key: 'exp', label: 'Exponenter', target: 5, penalty: false },
+        { id: 3, key: 'par', label: 'Parenteser', target: 5, penalty: false },
+        { id: 4, key: 'direkt', label: 'Direkt', target: 7, penalty: true },
+        { id: 5, key: 'utmaning', label: 'Utmaning', target: 5, penalty: false },
+      ];
+
+      function randInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+      }
+      function pick(arr) {
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+      function shuffle(arr) {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+      function shuffleSortCards(correctOrder) {
+        let candidate = shuffle(correctOrder);
+        let guard = 0;
+        while ((candidate[0] === 'Parenteser' || candidate.every((v, i) => v === correctOrder[i])) && guard < 20) {
+          candidate = shuffle(correctOrder);
+          guard++;
+        }
+        return candidate;
+      }
+
+      function normalizeExpr(str) {
+        return String(str || '')
+          .replace(/\s+/g, '')
+          .replace(/×/g, '*')
+          .replace(/·/g, '*')
+          .replace(/−/g, '-')
+          .replace(/÷/g, '/')
+          .replace(/²/g, '^2')
+          .replace(/³/g, '^3')
+          .toLowerCase();
+      }
+
+      function partsToCleanText(parts) {
+        let raw = '';
+        for (let i = 0; i < parts.length; i++) {
+          const p = parts[i];
+          if (p.type === 'text') raw += p.val;
+          else raw += p.isExp ? p.label : ` ${p.label} `;
+        }
+        return raw.replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').trim();
+      }
+
+      function formatMathLive(raw) {
+        return raw
+          .replace(/\*/g, '·')
+          .replace(/-/g, '−')
+          .replace(/\//g, '÷')
+          .replace(/\s*([·÷−+])\s*/g, ' $1 ')
+          .replace(/\(\s+/g, '(')
+          .replace(/\s+\)/g, ')')
+          .replace(/ {2,}/g, ' ');
+      }
+
+      function attachSmartSpacing(input) {
+        input.addEventListener('input', (e) => {
+          if (e.inputType && e.inputType.startsWith('delete')) return;
+          const pos = input.selectionStart ?? input.value.length;
+          const before = input.value.slice(0, pos);
+          const after = input.value.slice(pos);
+          const newBefore = formatMathLive(before);
+          const newFull = formatMathLive(before + after);
+          if (newFull !== input.value) {
+            input.value = newFull;
+            input.setSelectionRange(newBefore.length, newBefore.length);
+          }
+        });
+      }
+
+      // Helper to build a single op object
+      const T = (val) => ({ type: 'text', val: String(val) });
+      const OP = (label, correct, hint = '', isExp = false) => ({ type: 'op', label, correct, hint, isExp });
+
+      // ============================================================
+      // PHASE 0: INTRO (static sequence with generous v2 cards)
+      // ============================================================
+      const INTRO_QUESTIONS = [
+        {
+          id: 'intro_0',
+          type: 'cloze',
+          prompt: 'Fyll i luckorna så att regeln stämmer:',
+          exampleHtml: `
+            <div class="grid grid-cols-2 gap-4 text-left">
+              <div class="rounded-2xl border-2 border-rose-200 dark:border-rose-900 bg-rose-50/80 dark:bg-rose-950/30 px-3 py-2.5 tabular-nums">
+                <div class="text-xs font-bold text-rose-700 dark:text-rose-300 mb-1 text-left">Fel ordning</div>
+                <div class="text-3xl font-normal text-slate-800 dark:text-slate-100 leading-snug text-center">
+                  <div>2 + 3 · 4</div>
+                  <div>5 · 4</div>
+                  <div>20</div>
+                </div>
+              </div>
+              <div class="rounded-2xl border-2 border-emerald-200 dark:border-emerald-900 bg-emerald-50/80 dark:bg-emerald-950/30 px-3 py-2.5 tabular-nums">
+                <div class="text-xs font-bold text-emerald-700 dark:text-emerald-300 mb-1 text-left">Rätt ordning</div>
+                <div class="text-3xl font-normal text-slate-800 dark:text-slate-100 leading-snug text-center">
+                  <div>2 + 3 · 4</div>
+                  <div>2 + 12</div>
+                  <div>14</div>
+                </div>
+              </div>
+            </div>
+          `,
+          clozeParts: [
+            { text: 'Multiplikation ligger över addition i trappan. Därför räknar man ' },
+            { id: 'c1', options: ['3 · 4', '2 + 3'], answer: '3 · 4' },
+            { text: ' först. Rätt svar är ' },
+            { id: 'c2', options: ['14', '20'], answer: '14' },
+            { text: '.' }
+          ],
+          hint: 'Titta på trappan till vänster: multiplikation ligger ovanför addition.'
+        },
+        {
+          id: 'intro_1',
+          type: 'cloze',
+          prompt: 'Hur gör man när två räknesätt är på samma nivå?',
+          exampleHtml: `
+            <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-5 py-4 text-left">
+              <div class="text-3xl font-normal tabular-nums text-slate-900 dark:text-white mb-2 text-center">12 − 4 + 2</div>
+              <div class="text-base text-slate-600 dark:text-slate-300 text-left leading-relaxed">
+                Subtraktion och addition ligger på samma nivå i trappan. Ingen är starkare än den andra.
+              </div>
+            </div>
+          `,
+          clozeParts: [
+            { text: 'Då räknar man ' },
+            { id: 'c1', options: ['från vänster till höger', 'addition först', 'subtraktion först'], answer: 'från vänster till höger' },
+            { text: '.' }
+          ],
+          hint: 'När två räknesätt är på samma nivå räknar man alltid från vänster till höger.'
+        },
+        {
+          id: 'intro_2',
+          type: 'sort',
+          prompt: 'Klicka på korten i rätt ordning så att trappan till vänster fylls (1 → 4).',
+          exampleHtml: '',
+          correctOrder: ['Parenteser', 'Exponenter', 'Multiplikation / Division', 'Addition / Subtraktion'],
+          shuffled: shuffleSortCards(['Parenteser', 'Exponenter', 'Multiplikation / Division', 'Addition / Subtraktion']),
+          hint: 'Börja högst upp (Parenteser) och gå nedåt till Addition / Subtraktion.'
+        },
+        {
+          id: 'intro_3',
+          type: 'cloze',
+          prompt: 'Fyll i vad potensen betyder:',
+          exampleHtml: `
+            <div class="rounded-2xl border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/30 px-5 py-4 text-left">
+              <div class="flex items-center gap-6 mb-3 pb-3 border-b border-blue-200/70 dark:border-blue-800/70">
+                <div class="text-4xl font-normal tabular-nums text-slate-900 dark:text-white">3<sup class="text-blue-600 dark:text-blue-400">2</sup></div>
+                <div class="text-lg text-slate-700 dark:text-slate-200">
+                  3 = <strong>bas</strong> &nbsp;·&nbsp; 2 = <strong>exponent</strong>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-x-5 gap-y-2 text-xl font-normal tabular-nums text-slate-800 dark:text-slate-100">
+                <div>3² = 3 · 3 = 9</div>
+                <div>2³ = 2 · 2 · 2 = 8</div>
+                <div>4² = 4 · 4 = 16</div>
+                <div>5² = 5 · 5 = 25</div>
+              </div>
+            </div>
+          `,
+          clozeParts: [
+            { text: 'I potensen 2³ är 2 ' },
+            { id: 'c0a', options: ['basen', 'exponenten'], answer: 'basen' },
+            { text: ' och 3 ' },
+            { id: 'c0b', options: ['basen', 'exponenten'], answer: 'exponenten' },
+            { text: '. Det betyder upprepad multiplikation: ' },
+            { id: 'c1', options: ['2 · 2 · 2', '2 · 3', '3 · 3'], answer: '2 · 2 · 2' },
+            { text: '.' }
+          ],
+          hint: 'Basen är det stora talet nere (2) och exponenten är det lilla talet uppe (3).'
+        },
+        {
+          id: 'intro_4',
+          type: 'pick_op_intro',
+          prompt: 'Klicka på det i uttrycket som man räknar först.',
+          exampleHtml: '',
+          parts: [
+            T('2'), OP('·', false, 'Multiplikation räknas efter parenteser.'),
+            T('('), T('3'), OP('+', true), T('1'), T(')'),
+            OP('²', false, 'Exponenter räknas efter det som står inuti parentesen.', true)
+          ],
+          hint: 'Parenteser står överst i trappan. Klicka på plustecknet inuti parentesen.'
+        }
+      ];
+
+      // ============================================================
+      // DYNAMIC GENERATORS (static progression, fresh positive integers)
+      // ============================================================
+      const MDAS_GENERATORS = [
+        // 1: a + b · c
+        () => {
+          const a = randInt(2, 9), b = randInt(2, 6), c = randInt(2, 6);
+          const prod = b * c;
+          return {
+            steps: [{
+              parts: [T(a), OP('+', false, 'Addition ligger under multiplikation i trappan.'), T(b), OP('·', true), T(c)],
+              expectedRow: `${a}+${prod}`, displayRow: `${a} + ${prod}`,
+              arithHint: `Räkna ${b} · ${c} igen — använd Tabell om du behöver hjälp.`
+            }],
+            answer: a + prod, directHint: `Räkna ${a} + ${prod}.`
+          };
+        },
+        // 2: a · b − c
+        () => {
+          const a = randInt(3, 7), b = randInt(2, 5), prod = a * b;
+          const c = randInt(2, prod - 1);
+          return {
+            steps: [{
+              parts: [T(a), OP('·', true), T(b), OP('−', false, 'Multiplikation ligger över subtraktion i trappan.'), T(c)],
+              expectedRow: `${prod}-${c}`, displayRow: `${prod} − ${c}`,
+              arithHint: `Räkna ${a} · ${b} igen — använd Tabell om du behöver hjälp.`
+            }],
+            answer: prod - c, directHint: `Räkna ${prod} − ${c}.`
+          };
+        },
+        // 3: a − b + c (left to right)
+        () => {
+          const b = randInt(3, 8), a = randInt(b + 2, 19), c = randInt(2, 8);
+          const d = a - b;
+          return {
+            steps: [{
+              parts: [T(a), OP('−', true), T(b), OP('+', false, 'Subtraktion och addition är på samma nivå — räkna från vänster till höger.'), T(c)],
+              expectedRow: `${d}+${c}`, displayRow: `${d} + ${c}`,
+              arithHint: `Räkna ${a} − ${b} igen.`
+            }],
+            answer: d + c, directHint: `Räkna ${d} + ${c}.`
+          };
+        },
+        // 4: a − b + c · d (3 ops)
+        () => {
+          const b = randInt(2, 6), a = randInt(b + 3, 18), c = randInt(2, 5), d = randInt(2, 5);
+          const prod = c * d, diff = a - b;
+          return {
+            steps: [
+              {
+                parts: [T(a), OP('−', false, 'Multiplikation ligger över subtraktion.'), T(b), OP('+', false, 'Multiplikation ligger över addition.'), T(c), OP('·', true), T(d)],
+                expectedRow: `${a}-${b}+${prod}`, displayRow: `${a} − ${b} + ${prod}`,
+                arithHint: `Räkna ${c} · ${d} igen och kopiera resten av raden.`
+              },
+              {
+                parts: [T(a), OP('−', true), T(b), OP('+', false, 'Subtraktion och addition är på samma nivå — börja från vänster.'), T(prod)],
+                expectedRow: `${diff}+${prod}`, displayRow: `${diff} + ${prod}`,
+                arithHint: `Räkna ${a} − ${b} igen.`
+              }
+            ],
+            answer: diff + prod, directHint: `Räkna ${diff} + ${prod}.`
+          };
+        },
+        // 5: (q*b) ÷ b + c · d (3 ops)
+        () => {
+          const b = randInt(2, 5), q = randInt(2, 7), a = q * b;
+          const c = randInt(2, 5), d = randInt(2, 5), prod = c * d;
+          return {
+            steps: [
+              {
+                parts: [T(a), OP('÷', true), T(b), OP('+', false, 'Division och multiplikation ligger över addition.'), T(c), OP('·', false, 'Division och multiplikation är på samma nivå — börja från vänster.'), T(d)],
+                expectedRow: `${q}+${c}*${d}`, displayRow: `${q} + ${c} · ${d}`,
+                arithHint: `Räkna ${a} ÷ ${b} igen och kopiera + ${c} · ${d}.`
+              },
+              {
+                parts: [T(q), OP('+', false, 'Multiplikation ligger över addition.'), T(c), OP('·', true), T(d)],
+                expectedRow: `${q}+${prod}`, displayRow: `${q} + ${prod}`,
+                arithHint: `Räkna ${c} · ${d} igen.`
+              }
+            ],
+            answer: q + prod, directHint: `Räkna ${q} + ${prod}.`
+          };
+        }
+      ];
+
+      const EXP_GENERATORS = [
+        // 1: a · b²
+        () => {
+          const a = randInt(2, 9), b = randInt(2, 3), sq = b * b;
+          return {
+            steps: [{
+              parts: [T(a), OP('·', false, 'Exponenter räknas före multiplikation.'), T(b), OP('²', true, '', true)],
+              expectedRow: `${a}*${sq}`, displayRow: `${a} · ${sq}`,
+              arithHint: `Kom ihåg: ${b}² = ${b} · ${b}.`
+            }],
+            answer: a * sq, directHint: `Räkna ${a} · ${sq}.`
+          };
+        },
+        // 2: a − b³
+        () => {
+          const b = pick([2, 3]), cube = b * b * b;
+          const a = randInt(cube + 2, cube + 15);
+          return {
+            steps: [{
+              parts: [T(a), OP('−', false, 'Exponenter ligger över subtraktion.'), T(b), OP('³', true, '', true)],
+              expectedRow: `${a}-${cube}`, displayRow: `${a} − ${cube}`,
+              arithHint: `Kom ihåg: ${b}³ = ${b} · ${b} · ${b}.`
+            }],
+            answer: a - cube, directHint: `Räkna ${a} − ${cube}.`
+          };
+        },
+        // 3: a² − c · d
+        () => {
+          const a = randInt(3, 6), sq = a * a;
+          const c = randInt(2, 4), d = randInt(2, 3), prod = c * d;
+          return {
+            steps: [
+              {
+                parts: [T(a), OP('²', true, '', true), OP('−', false, 'Exponenter går före subtraktion.'), T(c), OP('·', false, 'Exponenter går före multiplikation.'), T(d)],
+                expectedRow: `${sq}-${c}*${d}`, displayRow: `${sq} − ${c} · ${d}`,
+                arithHint: `Räkna ${a}² = ${a} · ${a} och kopiera − ${c} · ${d}.`
+              },
+              {
+                parts: [T(sq), OP('−', false, 'Multiplikation går före subtraktion.'), T(c), OP('·', true), T(d)],
+                expectedRow: `${sq}-${prod}`, displayRow: `${sq} − ${prod}`,
+                arithHint: `Räkna ${c} · ${d} igen.`
+              }
+            ],
+            answer: sq - prod, directHint: `Räkna ${sq} − ${prod}.`
+          };
+        },
+        // 4: a + b³ · c
+        () => {
+          const a = randInt(3, 12), b = 2, cube = 8, c = randInt(2, 4), prod = cube * c;
+          return {
+            steps: [
+              {
+                parts: [T(a), OP('+', false, 'Exponenter går före addition.'), T(b), OP('³', true, '', true), OP('·', false, 'Exponenter går före multiplikation.'), T(c)],
+                expectedRow: `${a}+${cube}*${c}`, displayRow: `${a} + ${cube} · ${c}`,
+                arithHint: `Räkna 2³ = 2 · 2 · 2 och kopiera resten.`
+              },
+              {
+                parts: [T(a), OP('+', false, 'Multiplikation går före addition.'), T(cube), OP('·', true), T(c)],
+                expectedRow: `${a}+${prod}`, displayRow: `${a} + ${prod}`,
+                arithHint: `Räkna ${cube} · ${c} igen.`
+              }
+            ],
+            answer: a + prod, directHint: `Räkna ${a} + ${prod}.`
+          };
+        },
+        // 5: a² ÷ d
+        () => {
+          const [a, d] = pick([[4, 2], [6, 3], [6, 4], [8, 4], [10, 5], [10, 4]]);
+          const sq = a * a;
+          return {
+            steps: [{
+              parts: [T(a), OP('²', true, '', true), OP('÷', false, 'Exponenter går före division.'), T(d)],
+              expectedRow: `${sq}/${d}`, displayRow: `${sq} ÷ ${d}`,
+              arithHint: `Räkna ${a}² = ${a} · ${a}.`
+            }],
+            answer: sq / d, directHint: `Räkna ${sq} ÷ ${d}.`
+          };
+        }
+      ];
+
+      const PAR_GENERATORS = [
+        // 1: (a + b) · c − d (keep click-op)
+        () => {
+          const a = randInt(2, 5), b = randInt(2, 4), sum = a + b;
+          const c = randInt(2, 5), prod = sum * c, d = randInt(2, prod - 2);
+          return {
+            steps: [
+              {
+                parts: [T('('), T(a), OP('+', true), T(b), T(')'), OP('·', false, 'Parenteser står överst i trappan.'), T(c), OP('−', false, 'Parenteser står överst i trappan.'), T(d)],
+                expectedRow: `${sum}*${c}-${d}`, displayRow: `${sum} · ${c} − ${d}`,
+                arithHint: `Räkna ${a} + ${b} och kopiera · ${c} − ${d}.`
+              },
+              {
+                parts: [T(sum), OP('·', true), T(c), OP('−', false, 'Multiplikation går före subtraktion.'), T(d)],
+                expectedRow: `${prod}-${d}`, displayRow: `${prod} − ${d}`,
+                arithHint: `Räkna ${sum} · ${c} igen.`
+              }
+            ],
+            answer: prod - d, directHint: `Räkna ${prod} − ${d}.`
+          };
+        },
+        // 2: k · (a + b)² (keep click-op; k distinct from a, b, sum, and exponent 2)
+        () => {
+          const [a, b] = pick([[1, 1], [1, 2], [2, 1]]), sum = a + b, sq = sum * sum;
+          const kOptions = [3, 4, 5, 6].filter(v => v !== a && v !== b && v !== sum);
+          const k = pick(kOptions);
+          return {
+            steps: [
+              {
+                parts: [T(k), OP('·', false, 'Parenteser står överst i trappan.'), T('('), T(a), OP('+', true), T(b), T(')'), OP('²', false, 'Räkna inuti parentesen före exponenten.', true)],
+                expectedRow: `${k}*${sum}^2`, displayRow: `${k} · ${sum}²`,
+                arithHint: `Räkna ${a} + ${b} och kopiera resten (glöm inte ^2).`
+              },
+              {
+                parts: [T(k), OP('·', false, 'Exponenter går före multiplikation.'), T(sum), OP('²', true, '', true)],
+                expectedRow: `${k}*${sq}`, displayRow: `${k} · ${sq}`,
+                arithHint: `Räkna ${sum}² = ${sum} · ${sum}.`
+              }
+            ],
+            answer: k * sq, directHint: `Räkna ${k} · ${sq}.`
+          };
+        },
+        // 3: Explicit implicit multiplication intro: m + k(a − b) — KEEP k(diff), phase out click-op
+        () => {
+          const b = randInt(2, 5), diff = randInt(2, 4), a = b + diff;
+          const k = randInt(2, 5), prod = k * diff, m = randInt(2, 9);
+          return {
+            exampleHtml: `
+              <div class="rounded-2xl border border-violet-200 dark:border-violet-800 bg-violet-50/70 dark:bg-violet-950/30 px-5 py-3 text-left">
+                <div class="text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-300 mb-1.5">Osynligt gångertecken</div>
+                <div class="flex flex-col gap-1 text-lg font-normal tabular-nums text-slate-800 dark:text-slate-100">
+                  <div>${k}<strong>(</strong>${a} − ${b}<strong>)</strong> &nbsp;→&nbsp; ${k} <span class="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-violet-200/80 dark:bg-violet-800/70 font-bold text-violet-900 dark:text-violet-100">·</span> (${a} − ${b})</div>
+                  <div>${k}<strong>(</strong>${diff}<strong>)</strong> &nbsp;→&nbsp; ${k} <span class="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-violet-200/80 dark:bg-violet-800/70 font-bold text-violet-900 dark:text-violet-100">·</span> ${diff}</div>
+                </div>
+              </div>
+            `,
+            skipPick: true,
+            steps: [
+              {
+                parts: [T(m), OP('+', false, 'Parenteser går före addition.'), T(`${k}(`), T(a), OP('−', true), T(b), T(')')],
+                expectedRow: [`${m}+${k}(${diff})`, `${m}+${k}*${diff}`],
+                displayRow: `${m} + ${k}(${diff})`,
+                arithHint: `Räkna ${a} − ${b} = ${diff} och skriv ${m} + ${k}(${diff}).`
+              },
+              {
+                parts: [T(m), OP('+', false, 'Multiplikation går före addition.'), T(`${k}(${diff})`)],
+                expectedRow: `${m}+${prod}`, displayRow: `${m} + ${prod}`,
+                arithHint: `${k}(${diff}) betyder ${k} · ${diff}. Räkna ut det igen.`
+              }
+            ],
+            answer: m + prod, directHint: `Räkna ${m} + ${prod}.`
+          };
+        },
+        // 4: c(a + b) − 2² (3 ops, implied multiplication, no dot regression, phase out click-op)
+        () => {
+          const [a, b] = pick([[2, 3], [3, 2], [2, 4], [3, 4]]), sum = a + b;
+          const c = pick([3, 4, 5].filter(v => v !== a && v !== b && v !== sum));
+          const prod = c * sum;
+          return {
+            skipPick: true,
+            steps: [
+              {
+                parts: [T(`${c}(`), T(a), OP('+', true), T(b), T(')'), OP('−', false, 'Parenteser först.'), T(2), OP('²', false, 'Parenteser går före exponenter.', true)],
+                expectedRow: [`${c}(${sum})-2^2`, `${c}*${sum}-2^2`],
+                displayRow: `${c}(${sum}) − 2²`,
+                arithHint: `Räkna ${a} + ${b} = ${sum} och skriv ${c}(${sum}) − 2².`
+              },
+              {
+                parts: [T(`${c}(${sum})`), OP('−', false, 'Exponenter går före subtraktion.'), T(2), OP('²', true, '', true)],
+                expectedRow: [`${c}(${sum})-4`, `${c}*${sum}-4`],
+                displayRow: `${c}(${sum}) − 4`,
+                arithHint: `Räkna 2² = 4 och kopiera resten.`
+              },
+              {
+                parts: [T(`${c}(${sum})`), OP('−', false, 'Multiplikation går före subtraktion.'), T(4)],
+                expectedRow: `${prod}-4`, displayRow: `${prod} − 4`,
+                arithHint: `${c}(${sum}) betyder ${c} · ${sum}. Räkna ut det igen och kopiera − 4.`
+              }
+            ],
+            answer: prod - 4, directHint: `Räkna ${prod} − 4.`
+          };
+        },
+        // 5: Implicit multiplication + exponent inside: m + k(a − b²) (KEEP parentheses, phase out click-op)
+        () => {
+          const b = 2, sq = 4, diff = randInt(2, 4), a = sq + diff;
+          const k = randInt(2, 4), prod = k * diff, m = randInt(2, 9);
+          return {
+            skipPick: true,
+            steps: [
+              {
+                parts: [T(m), OP('+', false, 'Parenteser först.'), T(`${k}(`), T(a), OP('−', false, 'Inuti parentesen räknas exponenten före subtraktion.'), T(b), OP('²', true, '', true), T(')')],
+                expectedRow: [`${m}+${k}(${a}-${sq})`, `${m}+${k}*(${a}-${sq})`],
+                displayRow: `${m} + ${k}(${a} − ${sq})`,
+                arithHint: `Räkna ${b}² = ${sq} och kopiera resten.`
+              },
+              {
+                parts: [T(m), OP('+', false, 'Parenteser först.'), T(`${k}(`), T(a), OP('−', true), T(sq), T(')')],
+                expectedRow: [`${m}+${k}(${diff})`, `${m}+${k}*${diff}`],
+                displayRow: `${m} + ${k}(${diff})`,
+                arithHint: `Räkna ${a} − ${sq} = ${diff} och skriv ${m} + ${k}(${diff}).`
+              },
+              {
+                parts: [T(m), OP('+', false, 'Multiplikation går före addition.'), T(`${k}(${diff})`)],
+                expectedRow: `${m}+${prod}`, displayRow: `${m} + ${prod}`,
+                arithHint: `${k}(${diff}) betyder ${k} · ${diff}. Räkna ut det igen.`
+              }
+            ],
+            answer: m + prod, directHint: `Räkna ${m} + ${prod}.`
+          };
+        }
+      ];
+
+      // ============================================================
+      // DIREKT: 7-QUESTION PROGRESSION (static order, fresh numbers)
+      // ============================================================
+      const DIREKT_GENERATORS = [
+        // 1: 2 ops — Reverse-order trap (m + k · x)
+        () => {
+          const m = randInt(2, 9), k = randInt(2, 6), x = randInt(2, 6), prod = k * x;
+          return {
+            text: `${m} + ${k} · ${x}`,
+            answer: m + prod,
+            directHint: 'Multiplikation räknas före addition.',
+            steps: [{
+              parts: [T(m), OP('+', false, 'Multiplikation går före addition.'), T(k), OP('·', true), T(x)],
+              expectedRow: `${m}+${prod}`, displayRow: `${m} + ${prod}`,
+              arithHint: `Räkna ${k} · ${x} igen.`
+            }]
+          };
+        },
+        // 2: 3 ops — Same level: subtraction & addition (left to right)
+        () => {
+          const b = randInt(3, 8), a = randInt(b + 5, 22), c = randInt(2, 7), d = randInt(1, 5);
+          const r1 = a - b, r2 = r1 + c;
+          return {
+            text: `${a} − ${b} + ${c} − ${d}`,
+            answer: r2 - d,
+            directHint: 'Subtraktion och addition är på samma nivå — räkna från vänster till höger.',
+            steps: [
+              {
+                parts: [T(a), OP('−', true), T(b), OP('+', false, 'Börja från vänster när räknesätten är på samma nivå.'), T(c), OP('−', false, 'Börja från vänster.'), T(d)],
+                expectedRow: `${r1}+${c}-${d}`, displayRow: `${r1} + ${c} − ${d}`,
+                arithHint: `Räkna ${a} − ${b} igen.`
+              },
+              {
+                parts: [T(r1), OP('+', true), T(c), OP('−', false, 'Räkna från vänster till höger.'), T(d)],
+                expectedRow: `${r2}-${d}`, displayRow: `${r2} − ${d}`,
+                arithHint: `Räkna ${r1} + ${c} igen.`
+              }
+            ]
+          };
+        },
+        // 3: 3 ops — Same level: division & multiplication (left to right)
+        () => {
+          const [a, b, c, d] = pick([[24, 4, 3, 2], [18, 3, 4, 2], [20, 4, 6, 3], [30, 5, 4, 2]]);
+          const r1 = a / b, r2 = r1 * c;
+          return {
+            text: `${a} ÷ ${b} · ${c} ÷ ${d}`,
+            answer: r2 / d,
+            directHint: 'Division och multiplikation är på samma nivå — räkna från vänster till höger.',
+            steps: [
+              {
+                parts: [T(a), OP('÷', true), T(b), OP('·', false, 'Börja från vänster när division och multiplikation står tillsammans.'), T(c), OP('÷', false, 'Börja från vänster.'), T(d)],
+                expectedRow: `${r1}*${c}/${d}`, displayRow: `${r1} · ${c} ÷ ${d}`,
+                arithHint: `Räkna ${a} ÷ ${b} igen.`
+              },
+              {
+                parts: [T(r1), OP('·', true), T(c), OP('÷', false, 'Räkna från vänster till höger.'), T(d)],
+                expectedRow: `${r2}/${d}`, displayRow: `${r2} ÷ ${d}`,
+                arithHint: `Räkna ${r1} · ${c} igen.`
+              }
+            ]
+          };
+        },
+        // 4: 3 ops — Exponent + linear term (b² + k · x)
+        () => {
+          const b = randInt(2, 5), sq = b * b, k = randInt(2, 5), x = randInt(2, 5), prod = k * x;
+          return {
+            text: `${b}² + ${k} · ${x}`,
+            answer: sq + prod,
+            directHint: 'Exponent först, sedan multiplikation, sist addition.',
+            steps: [
+              {
+                parts: [T(b), OP('²', true, '', true), OP('+', false, 'Exponenter går före addition.'), T(k), OP('·', false, 'Exponenter går före multiplikation.'), T(x)],
+                expectedRow: `${sq}+${k}*${x}`, displayRow: `${sq} + ${k} · ${x}`,
+                arithHint: `Räkna ${b}² = ${b} · ${b} och kopiera resten.`
+              },
+              {
+                parts: [T(sq), OP('+', false, 'Multiplikation går före addition.'), T(k), OP('·', true), T(x)],
+                expectedRow: `${sq}+${prod}`, displayRow: `${sq} + ${prod}`,
+                arithHint: `Räkna ${k} · ${x} igen.`
+              }
+            ]
+          };
+        },
+        // 5: 3 ops — Implied multiplication with parentheses: m + k(a − b)
+        () => {
+          const b = randInt(2, 5), diff = randInt(2, 4), a = b + diff;
+          const k = randInt(2, 5), prod = k * diff, m = randInt(2, 9);
+          return {
+            text: `${m} + ${k}(${a} − ${b})`,
+            answer: m + prod,
+            directHint: `Kom ihåg att ${k}(${a} − ${b}) betyder ${k} · (${a} − ${b}). Räkna parentesen först.`,
+            steps: [
+              {
+                parts: [T(m), OP('+', false, 'Parenteser först.'), T(`${k}(`), T(a), OP('−', true), T(b), T(')')],
+                expectedRow: [`${m}+${k}(${diff})`, `${m}+${k}*${diff}`],
+                displayRow: `${m} + ${k}(${diff})`,
+                arithHint: `Räkna ${a} − ${b} och skriv ${m} + ${k}(${diff}).`
+              },
+              {
+                parts: [T(m), OP('+', false, 'Multiplikation går före addition.'), T(`${k}(${diff})`)],
+                expectedRow: `${m}+${prod}`, displayRow: `${m} + ${prod}`,
+                arithHint: `${k}(${diff}) betyder ${k} · ${diff}. Räkna ut det igen.`
+              }
+            ]
+          };
+        },
+        // 6: 3 ops — Coefficient × Parentheses with exponent outside: k(a − b)²
+        () => {
+          const k = randInt(2, 6), b = randInt(1, 4), diff = randInt(2, 3), a = b + diff, sq = diff * diff;
+          return {
+            text: `${k}(${a} − ${b})²`,
+            answer: k * sq,
+            directHint: 'Parentes först, sedan exponent, sist multiplikation. Multiplicera inte in före potensen!',
+            steps: [
+              {
+                parts: [T(`${k}(`), T(a), OP('−', true), T(b), T(')'), OP('²', false, 'Räkna inuti parentesen före exponenten.', true)],
+                expectedRow: [`${k}(${diff})^2`, `${k}*${diff}^2`],
+                displayRow: `${k}(${diff})²`,
+                arithHint: `Räkna ${a} − ${b} och kopiera resten (glöm inte ^2).`
+              },
+              {
+                parts: [T(`${k}(${diff})`), OP('²', true, '', true)],
+                expectedRow: [`${k}(${sq})`, `${k}*${sq}`],
+                displayRow: `${k}(${sq})`,
+                arithHint: `Räkna ${diff}² = ${diff} · ${diff}.`
+              }
+            ]
+          };
+        },
+        // 7: 4 ops — Parentheses AND exponent combined ((a − b)² + (q*d) ÷ d)
+        () => {
+          const b = randInt(2, 6), diff = randInt(2, 4), a = b + diff, sq = diff * diff;
+          const d = randInt(2, 4), q = randInt(2, 6), num = q * d;
+          return {
+            text: `(${a} − ${b})² + ${num} ÷ ${d}`,
+            answer: sq + q,
+            directHint: 'Parentes → exponent → division → addition.',
+            steps: [
+              {
+                parts: [T('('), T(a), OP('−', true), T(b), T(')'), OP('²', false, 'Parenteser först.', true), OP('+', false, 'Parenteser först.'), T(num), OP('÷', false, 'Parenteser först.'), T(d)],
+                expectedRow: `${diff}^2+${num}/${d}`, displayRow: `${diff}² + ${num} ÷ ${d}`,
+                arithHint: `Räkna ${a} − ${b} och kopiera resten.`
+              },
+              {
+                parts: [T(diff), OP('²', true, '', true), OP('+', false, 'Exponenter går före addition.'), T(num), OP('÷', false, 'Exponenter går före division.'), T(d)],
+                expectedRow: `${sq}+${num}/${d}`, displayRow: `${sq} + ${num} ÷ ${d}`,
+                arithHint: `Räkna ${diff}² = ${diff} · ${diff} och kopiera resten.`
+              },
+              {
+                parts: [T(sq), OP('+', false, 'Division går före addition.'), T(num), OP('÷', true), T(d)],
+                expectedRow: `${sq}+${q}`, displayRow: `${sq} + ${q}`,
+                arithHint: `Räkna ${num} ÷ ${d} igen.`
+              }
+            ]
+          };
+        }
+      ];
+
+      // ============================================================
+      // UTMANING: HIDDEN PARENTHESES (dynamic numbers)
+      // ============================================================
+      const UTMANING_GENERATORS = [
+        // 1: Hidden parentheses in simple numerator
+        () => {
+          const d = randInt(2, 4), q = randInt(3, 8), sum = q * d;
+          const a = randInt(2, sum - 2), b = sum - a;
+          return {
+            html: `<span class="frac"><span class="frac-num">${a} + ${b}</span><span class="frac-den">${d}</span></span>`,
+            answer: q,
+            exampleHtml: `
+              <div class="rounded-2xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/30 px-4 py-2 text-left">
+                <div class="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 mb-0.5">Dolda parenteser i bråk</div>
+                <div class="flex items-center gap-3 text-base font-normal tabular-nums text-slate-800 dark:text-slate-100">
+                  <span class="frac"><span class="frac-num">${a} + ${b}</span><span class="frac-den">${d}</span></span>
+                  <span>=</span>
+                  <span class="frac text-indigo-700 dark:text-indigo-300"><span class="frac-num">(${a} + ${b})</span><span class="frac-den">${d}</span></span>
+                  <span class="text-xs text-slate-600 dark:text-slate-300">Räkna hela täljaren och nämnaren innan du dividerar.</span>
+                </div>
+              </div>
+            `,
+            directHint: `Dolda parenteser runt täljaren: räkna ${a} + ${b} innan du dividerar med ${d}.`
+          };
+        },
+        // 2: Same structure as NP problem, simpler integers + implied multiplication
+        () => {
+          const [k, a, b, d] = pick([
+            [2, 3, 6, 3],
+            [3, 2, 6, 4],
+            [4, 2, 3, 2],
+            [2, 4, 8, 3]
+          ]);
+          const ans = (k * (a + b)) / d;
+          return {
+            html: `<span class="frac"><span class="frac-num">${k}(${a} + ${b})</span><span class="frac-den">${d}</span></span>`,
+            answer: ans,
+            directHint: `Räkna parentesen (${a} + ${b}) först, multiplicera med ${k} och dividera sist med ${d}.`
+          };
+        },
+        // 3: Exponent + fraction bar
+        () => {
+          const [a, sub, d] = pick([[4, 4, 3], [5, 5, 4], [6, 6, 5], [4, 2, 2]]);
+          return {
+            html: `<span class="frac"><span class="frac-num">${a}² − ${sub}</span><span class="frac-den">${d}</span></span>`,
+            answer: (a * a - sub) / d,
+            directHint: `Dolda parenteser runt täljaren: räkna ${a}² − ${sub} först, dividera sedan med ${d}.`
+          };
+        },
+        // 4: NP-style powers of ten with fraction bar (larger numbers, light mental math)
+        () => {
+          const [a, b, c, d] = pick([
+            [10, 10, 100, 100],
+            [10, 20, 100, 100],
+            [10, 100, 200, 100],
+            [10, 30, 100, 100]
+          ]);
+          const ans = (a * (b + c)) / d;
+          return {
+            html: `<span class="frac"><span class="frac-num">${a} · (${b} + ${c})</span><span class="frac-den">${d}</span></span>`,
+            answer: ans,
+            directHint: `Räkna parentesen (${b} + ${c}) först, multiplicera med ${a} och dividera sist med ${d}.`
+          };
+        },
+        // 5: Capstone — positive-only version of the A-level structure (5+ ops)
+        () => {
+          const [k, a, b, c, d] = pick([
+            [3, 8, 6, 2, 4],
+            [2, 5, 7, 3, 4],
+            [4, 6, 5, 3, 2],
+            [3, 7, 8, 4, 4]
+          ]);
+          const fracVal = ((b - c) * (b - c)) / d;
+          const ans = k * (a - fracVal);
+          return {
+            html: `${k}<span class="text-4xl font-light px-0.5">(</span>${a} − <span class="frac"><span class="frac-num">(${b} − ${c})²</span><span class="frac-den">${d}</span></span><span class="text-4xl font-light px-0.5">)</span>`,
+            answer: ans,
+            directHint: `Börja med (${b} − ${c})² i täljaren, dividera med ${d}, subtrahera från ${a} och multiplicera sist med ${k}.`
+          };
+        }
+      ];
+
+      // ============================================================
+      // STATE & PERSISTENCE
+      // ============================================================
+      const defaultState = () => ({
+        unlockedAll: false,
+        completedPhases: [],
+        unlockedPhases: [0],
+        scores: [0, 0, 0, 0, 0, 0],
+        wrongStreak: 0,
+        locked: false,
+        currentPhase: 0,
+        qIndex: 0,
+        currentQ: null,
+        answered: false,
+        wrongOnCurrent: 0,
+        isFallbackGuided: false,
+        repeatSameTemplate: false,
+        reviewQueue: [], // [{ templateIdx, dueAtQIndex }]
+        currentTemplateIdx: 0,
+        masteryModalShown: false,
+        // Guided full-row state (no duplicate rows)
+        stepIdx: 0,
+        stage: 'pick', // 'pick' | 'row' | 'final'
+        completedRows: [],
+        sortSelection: []
+      });
+
+      let state = defaultState();
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const saved = JSON.parse(raw);
+            state.unlockedAll = !!saved.unlockedAll;
+            state.completedPhases = Array.isArray(saved.completedPhases) ? saved.completedPhases : [];
+            state.unlockedPhases = Array.isArray(saved.unlockedPhases) ? saved.unlockedPhases : [0];
+            state.scores = Array.isArray(saved.scores) && saved.scores.length === 6 ? saved.scores : [0, 0, 0, 0, 0, 0];
+            state.wrongStreak = Number(saved.wrongStreak) || 0;
+            state.locked = !!saved.locked;
+          }
+        } catch (e) {}
+
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('unlocked') === 'true') {
+          state.unlockedAll = true;
+          state.unlockedPhases = [0, 1, 2, 3, 4, 5];
+        }
+        const startParam = params.get('start');
+        if (startParam !== null) {
+          const pNum = parseInt(startParam, 10);
+          if (!isNaN(pNum) && pNum >= 0 && pNum < PHASES.length) {
+            state.currentPhase = pNum;
+            if (!state.unlockedPhases.includes(pNum)) state.unlockedPhases.push(pNum);
+          }
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            unlockedAll: state.unlockedAll,
+            completedPhases: state.completedPhases,
+            unlockedPhases: state.unlockedPhases,
+            scores: state.scores,
+            wrongStreak: state.wrongStreak,
+            locked: state.locked
+          }));
+        } catch (e) {}
+      }
+
+      // ============================================================
+      // DOM REFERENCES
+      // ============================================================
+      const elTabs = document.getElementById('phaseTabs');
+      const elLeftPanel = document.getElementById('leftPanel');
+      const elRightPanel = document.getElementById('rightPanel');
+      const elLeftTitle = document.getElementById('leftTitle');
+      const elLadder = document.getElementById('pemdasLadder');
+      const elSortSlots = document.getElementById('sortSlotsContainer');
+      const elLeftCallout = document.getElementById('leftCallout');
+      const elBadge = document.getElementById('phaseBadge');
+      const elDots = document.getElementById('progressDots');
+      const elScore = document.getElementById('scoreLabel');
+      const elStepTag = document.getElementById('stepTag');
+      const elInlineExample = document.getElementById('inlineExampleBox');
+      const elPrompt = document.getElementById('questionPrompt');
+      const elArea = document.getElementById('interactionArea');
+      const elFeedback = document.getElementById('feedbackBanner');
+      const elMasteryModal = document.getElementById('masteryModal');
+      const btnModalStay = document.getElementById('btnModalStay');
+      const btnModalGo = document.getElementById('btnModalGo');
+      const btnSubmit = document.getElementById('btnSubmit');
+      const btnNext = document.getElementById('btnNext');
+      const btnNextPhase = document.getElementById('btnNextPhase');
+      const btnStayPractice = document.getElementById('btnStayPractice');
+      const elLockOverlay = document.getElementById('lockOverlay');
+      const drawerRegler = document.getElementById('drawerRegler');
+      const drawerTabell = document.getElementById('drawerTabell');
+
+      // ============================================================
+      // THEME & DRAWERS
+      // ============================================================
+      function initTheme() {
+        const saved = localStorage.getItem(THEME_KEY);
+        if (saved === 'dark') document.documentElement.classList.add('dark');
+        else document.documentElement.classList.remove('dark');
+      }
+      document.getElementById('btnTheme').addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      });
+
+      function openDrawer(id) {
+        const target = document.getElementById(id);
+        const other = id === 'drawerRegler' ? drawerTabell : drawerRegler;
+        other.classList.remove('drawer-visible');
+        other.classList.add('drawer-hidden');
+        target.classList.remove('drawer-hidden');
+        target.classList.add('drawer-visible');
+      }
+      function toggleDrawer(id) {
+        const target = document.getElementById(id);
+        if (target.classList.contains('drawer-hidden')) openDrawer(id);
+        else closeAllDrawers();
+      }
+      function closeAllDrawers() {
+        [drawerRegler, drawerTabell].forEach(d => {
+          d.classList.remove('drawer-visible');
+          d.classList.add('drawer-hidden');
+        });
+      }
+      document.getElementById('btnRegler').addEventListener('click', () => toggleDrawer('drawerRegler'));
+      document.getElementById('btnTabell').addEventListener('click', () => toggleDrawer('drawerTabell'));
+      document.querySelectorAll('[data-close-drawer]').forEach(btn => btn.addEventListener('click', closeAllDrawers));
+
+      function buildMultGrid() {
+        const grid = document.getElementById('multGrid');
+        grid.innerHTML = '';
+        let pinnedR = null;
+        let pinnedC = null;
+        const cells = [];
+
+        function applyCrosshair(activeR, activeC) {
+          for (let i = 0; i < cells.length; i++) {
+            const { el, r, c } = cells[i];
+            if (r === 0 && c === 0) continue;
+            if (r === 0) {
+              el.classList.toggle('mt-active-hdr', activeC !== null && c === activeC);
+            } else if (c === 0) {
+              el.classList.toggle('mt-active-hdr', activeR !== null && r === activeR);
+            } else {
+              const isHit = activeR !== null && activeC !== null && r === activeR && c === activeC;
+              const isLine = activeR !== null && activeC !== null && !isHit && (r === activeR || c === activeC);
+              el.classList.toggle('mt-active-hit', isHit);
+              el.classList.toggle('mt-active-line', isLine);
+            }
+          }
+        }
+
+        for (let r = 0; r <= 10; r++) {
+          for (let c = 0; c <= 10; c++) {
+            const cell = document.createElement('div');
+            cell.className = 'mt-cell';
+            if (r === 0 && c === 0) {
+              cell.textContent = '·';
+              cell.classList.add('mt-corner');
+            } else if (r === 0 || c === 0) {
+              cell.textContent = r || c;
+              cell.classList.add('mt-hdr');
+            } else {
+              cell.textContent = r * c;
+              cell.classList.add('mt-body');
+              if (r === c) cell.classList.add('mt-sq');
+              cell.addEventListener('mouseenter', () => {
+                if (pinnedR === null) applyCrosshair(r, c);
+              });
+              cell.addEventListener('click', () => {
+                if (pinnedR === r && pinnedC === c) {
+                  pinnedR = null;
+                  pinnedC = null;
+                  applyCrosshair(null, null);
+                } else {
+                  pinnedR = r;
+                  pinnedC = c;
+                  applyCrosshair(r, c);
+                }
+              });
+            }
+            grid.appendChild(cell);
+            cells.push({ el: cell, r, c });
+          }
+        }
+
+        grid.addEventListener('mouseleave', () => {
+          if (pinnedR === null) applyCrosshair(null, null);
+        });
+      }
+
+      // ============================================================
+      // RENDERING
+      // ============================================================
+      function isPhaseUnlocked(id) {
+        return state.unlockedAll || state.unlockedPhases.includes(id);
+      }
+
+      function renderHeaderTabs() {
+        elTabs.innerHTML = '';
+        PHASES.forEach(p => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = p.label;
+          const active = state.currentPhase === p.id;
+          const unlocked = isPhaseUnlocked(p.id);
+          btn.className = 'px-3.5 py-1.5 rounded-full text-sm whitespace-nowrap transition ' +
+            (active
+              ? 'bg-indigo-600 text-white font-medium shadow-sm'
+              : unlocked
+                ? 'font-normal text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                : 'font-normal text-slate-400 dark:text-slate-600 cursor-not-allowed opacity-60');
+          btn.disabled = !unlocked;
+          btn.addEventListener('click', () => {
+            if (unlocked && state.currentPhase !== p.id) {
+              state.currentPhase = p.id;
+              state.qIndex = 0;
+              state.repeatSameTemplate = false;
+              state.reviewQueue = [];
+              loadNextQuestion();
+            }
+          });
+          elTabs.appendChild(btn);
+        });
+      }
+
+      function renderSortSlots() {
+        elSortSlots.innerHTML = '';
+        for (let i = 0; i < 4; i++) {
+          const val = state.sortSelection[i];
+          const slot = document.createElement('button');
+          slot.type = 'button';
+          slot.className = 'w-full rounded-2xl border-2 px-4 py-3 flex items-center gap-3 text-left transition ' +
+            (val
+              ? 'border-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40 text-slate-900 dark:text-white cursor-pointer hover:border-rose-400'
+              : 'border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 text-slate-400 cursor-default');
+          slot.innerHTML = `
+            <span class="w-8 h-8 rounded-xl ${val ? 'bg-indigo-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-500'} font-bold text-sm flex items-center justify-center shrink-0">${i + 1}</span>
+            <span class="text-sm font-medium">${val || ''}</span>
+          `;
+          if (val && !state.answered) {
+            slot.addEventListener('click', () => {
+              state.sortSelection.splice(i, 1);
+              renderQuestionBody();
+            });
+          }
+          elSortSlots.appendChild(slot);
+        }
+      }
+
+      function renderProgress() {
+        const p = PHASES[state.currentPhase];
+        elBadge.textContent = p.label;
+        const score = state.scores[p.id];
+        elScore.textContent = `${score} / ${p.target}`;
+        elDots.innerHTML = '';
+        for (let i = 0; i < p.target; i++) {
+          const dot = document.createElement('span');
+          dot.className = 'w-2 h-2 rounded-full ' + (i < score ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-slate-700');
+          elDots.appendChild(dot);
+        }
+        elLockOverlay.classList.toggle('hidden', !state.locked);
+      }
+
+      function showFeedback(text, kind) {
+        elFeedback.textContent = text;
+        elFeedback.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'dark:bg-emerald-950/50', 'dark:border-emerald-800', 'dark:text-emerald-200', 'bg-rose-50', 'border-rose-200', 'text-rose-800', 'dark:bg-rose-950/50', 'dark:border-rose-800', 'dark:text-rose-200');
+        if (kind === 'ok') {
+          elFeedback.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800', 'dark:bg-emerald-950/50', 'dark:border-emerald-800', 'dark:text-emerald-200');
+        } else {
+          elFeedback.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-800', 'dark:bg-rose-950/50', 'dark:border-rose-800', 'dark:text-rose-200');
+        }
+      }
+      function hideFeedback() { elFeedback.classList.add('hidden'); }
+
+      function pickQuestion(phaseId) {
+        if (phaseId === 0) return INTRO_QUESTIONS[state.qIndex % INTRO_QUESTIONS.length];
+        if (phaseId === 1) return MDAS_GENERATORS[state.qIndex % MDAS_GENERATORS.length]();
+        if (phaseId === 2) return EXP_GENERATORS[state.qIndex % EXP_GENERATORS.length]();
+        if (phaseId === 3) {
+          if (state.qIndex < PAR_GENERATORS.length) return PAR_GENERATORS[state.qIndex]();
+          // After Q5, stay on implied-multiplication, no-selection templates (Q4 & Q5)
+          const tailIdx = 3 + ((state.qIndex - PAR_GENERATORS.length) % 2);
+          return PAR_GENERATORS[tailIdx]();
+        }
+        if (phaseId === 4) {
+          // Check spaced re-insertion queue first
+          const dueIdx = state.reviewQueue.findIndex(item => item.dueAtQIndex <= state.qIndex);
+          if (dueIdx !== -1) {
+            const [item] = state.reviewQueue.splice(dueIdx, 1);
+            state.currentTemplateIdx = item.templateIdx;
+            return DIREKT_GENERATORS[item.templateIdx]();
+          }
+          if (state.qIndex < DIREKT_GENERATORS.length) {
+            state.currentTemplateIdx = state.qIndex;
+            return DIREKT_GENERATORS[state.qIndex]();
+          }
+          // After Q7, stay on higher-complexity templates (Q5, Q6, Q7) — never regress to Q1
+          const tailIdx = 4 + ((state.qIndex - DIREKT_GENERATORS.length) % 3);
+          state.currentTemplateIdx = tailIdx;
+          return DIREKT_GENERATORS[tailIdx]();
+        }
+        return UTMANING_GENERATORS[Math.min(state.qIndex, UTMANING_GENERATORS.length - 1)]();
+      }
+
+      function loadNextQuestion() {
+        state.currentQ = pickQuestion(state.currentPhase);
+        state.answered = false;
+        state.wrongOnCurrent = 0;
+        state.isFallbackGuided = false;
+        state.stepIdx = 0;
+        state.stage = (state.currentQ && state.currentQ.skipPick) ? 'row' : 'pick';
+        state.completedRows = [];
+        state.sortSelection = [];
+
+        hideFeedback();
+        btnSubmit.classList.remove('hidden');
+        btnNext.classList.add('hidden');
+        btnNextPhase.classList.add('hidden');
+        btnStayPractice.classList.add('hidden');
+
+        renderHeaderTabs();
+        renderProgress();
+        renderQuestionBody();
+      }
+
+      function renderFullExpressionRow(parts, interactive, selectedCorrect) {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-center flex-wrap text-3xl font-normal tabular-nums text-slate-900 dark:text-white leading-none py-1';
+        parts.forEach(part => {
+          if (part.type === 'text') {
+            const sp = document.createElement('span');
+            sp.className = 'px-1';
+            sp.textContent = part.val;
+            row.appendChild(sp);
+          } else {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'op-btn text-slate-900 dark:text-white' + (part.isExp ? ' op-exp' : '');
+            if (selectedCorrect && part.correct) btn.classList.add('op-selected');
+            btn.textContent = part.label;
+            btn.disabled = !interactive;
+            if (!interactive) btn.style.cursor = 'default';
+            if (interactive) {
+              btn.addEventListener('click', () => {
+                if (state.answered) return;
+                if (part.correct) {
+                  if (state.currentPhase === 0) {
+                    btn.classList.add('op-selected');
+                    handleCorrect('Rätt! Det som står inuti parentesen räknas alltid först.');
+                  } else {
+                    state.stage = 'row';
+                    hideFeedback();
+                    renderQuestionBody();
+                  }
+                } else {
+                  btn.classList.add('wrong-shake');
+                  setTimeout(() => btn.classList.remove('wrong-shake'), 350);
+                  handleWrong(part.hint || state.currentQ.hint, 'priority');
+                }
+              });
+            }
+            row.appendChild(btn);
+          }
+        });
+        return row;
+      }
+
+      function buildSymbolBar(targetInput) {
+        const bar = document.createElement('div');
+        bar.className = 'flex items-center justify-center gap-1.5 mt-2 flex-wrap';
+        ['·', '÷', '−', '+', '^', '(', ')'].forEach(sym => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = sym;
+          b.className = 'min-w-[2.2rem] h-8 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 hover:border-indigo-400 text-base font-medium transition';
+          b.addEventListener('mousedown', (e) => e.preventDefault());
+          b.addEventListener('click', () => {
+            const start = targetInput.selectionStart ?? targetInput.value.length;
+            const end = targetInput.selectionEnd ?? targetInput.value.length;
+            const val = targetInput.value;
+            const insertText = ['·', '÷', '−', '+'].includes(sym) ? ` ${sym} ` : sym;
+            const nextVal = (val.slice(0, start) + insertText + val.slice(end)).replace(/ {2,}/g, ' ');
+            const beforeLen = (val.slice(0, start) + insertText).replace(/ {2,}/g, ' ').length;
+            targetInput.value = nextVal;
+            targetInput.setSelectionRange(beforeLen, beforeLen);
+            targetInput.focus();
+          });
+          bar.appendChild(b);
+        });
+        return bar;
+      }
+
+      function renderQuestionBody() {
+        const q = state.currentQ;
+        const p = PHASES[state.currentPhase];
+
+        const hideLadder = p.id === 4;
+        if (hideLadder) {
+          elLeftPanel.classList.add('hidden');
+          elRightPanel.classList.remove('col-span-7');
+          elRightPanel.classList.add('col-span-12', 'max-w-[760px]', 'w-full', 'mx-auto');
+        } else {
+          elLeftPanel.classList.remove('hidden');
+          elRightPanel.classList.remove('col-span-12', 'max-w-[760px]', 'w-full', 'mx-auto');
+          elRightPanel.classList.add('col-span-7');
+        }
+
+        const isSortQ = p.id === 0 && q.type === 'sort';
+        if (isSortQ) {
+          elLeftTitle.textContent = 'Bygg trappan';
+          elLadder.classList.add('hidden');
+          elSortSlots.classList.remove('hidden');
+          elSortSlots.classList.add('flex');
+          elLeftCallout.textContent = 'Klicka på korten till höger i ordning (1 → 4). Klicka på en ifylld plats för att ta bort den.';
+          renderSortSlots();
+        } else {
+          elLeftTitle.textContent = 'Prioriteringstrappan';
+          elLadder.classList.remove('hidden');
+          elSortSlots.classList.add('hidden');
+          elSortSlots.classList.remove('flex');
+          elLeftCallout.innerHTML = 'Multiplikation och division är på samma nivå. Addition och subtraktion är också på samma nivå. Då räknar du <strong class="text-slate-900 dark:text-white">från vänster till höger</strong>.';
+        }
+
+        if (q.exampleHtml) {
+          elInlineExample.innerHTML = q.exampleHtml;
+          elInlineExample.classList.remove('hidden');
+        } else {
+          elInlineExample.innerHTML = '';
+          elInlineExample.classList.add('hidden');
+        }
+
+        elArea.innerHTML = '';
+        elStepTag.classList.add('hidden');
+
+        // Phase 0: Intro
+        if (p.id === 0) {
+          elPrompt.textContent = q.prompt;
+          if (q.type === 'cloze') {
+            btnSubmit.classList.remove('hidden');
+            const box = document.createElement('div');
+            box.className = 'text-lg leading-loose text-left text-slate-800 dark:text-slate-100';
+            q.clozeParts.forEach(part => {
+              if (part.text) {
+                box.appendChild(document.createTextNode(part.text));
+              } else {
+                const sel = document.createElement('select');
+                sel.dataset.clozeId = part.id;
+                sel.className = 'mx-1 px-3 py-1 rounded-xl border-2 border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-900 font-medium text-indigo-700 dark:text-indigo-300 text-lg focus:outline-none focus:border-indigo-500';
+                const blank = document.createElement('option');
+                blank.value = '';
+                blank.textContent = 'Välj...';
+                blank.disabled = true;
+                blank.selected = true;
+                sel.appendChild(blank);
+                shuffle(part.options).forEach(opt => {
+                  const o = document.createElement('option');
+                  o.value = opt;
+                  o.textContent = opt;
+                  sel.appendChild(o);
+                });
+                box.appendChild(sel);
+              }
+            });
+            elArea.appendChild(box);
+          } else if (q.type === 'sort') {
+            btnSubmit.classList.remove('hidden');
+            const wrap = document.createElement('div');
+            wrap.className = 'w-full max-w-md flex flex-col gap-2.5';
+            q.shuffled.forEach(label => {
+              const idx = state.sortSelection.indexOf(label);
+              const card = document.createElement('button');
+              card.type = 'button';
+              card.className = 'w-full px-4 py-3 rounded-2xl border-2 font-medium text-base flex items-center justify-between transition text-left ' +
+                (idx !== -1
+                  ? 'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/50 text-slate-400 cursor-default'
+                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 hover:border-indigo-400 hover:bg-indigo-50/40 cursor-pointer');
+              card.innerHTML = `<span>${label}</span><span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">${idx !== -1 ? 'Plats ' + (idx + 1) : ''}</span>`;
+              card.disabled = idx !== -1 || state.answered;
+              card.addEventListener('click', () => {
+                if (state.sortSelection.length < 4 && !state.sortSelection.includes(label)) {
+                  state.sortSelection.push(label);
+                  renderQuestionBody();
+                }
+              });
+              wrap.appendChild(card);
+            });
+            elArea.appendChild(wrap);
+          } else if (q.type === 'pick_op_intro') {
+            btnSubmit.classList.add('hidden');
+            elArea.appendChild(renderFullExpressionRow(q.parts, true, state.answered));
+          }
+          return;
+        }
+
+        // Phases 1–3 OR Direkt fallback guided mode (NO duplicate rows!)
+        const useGuided = q.steps && (p.id < 4 || state.isFallbackGuided);
+        if (useGuided) {
+          const stack = document.createElement('div');
+          stack.className = 'flex flex-col items-center text-center gap-2.5 w-full tabular-nums';
+
+          // Render previously completed rows as clean plain spaced text
+          state.completedRows.forEach(item => {
+            const doneRow = document.createElement('div');
+            doneRow.className = 'text-3xl font-normal text-slate-900 dark:text-white leading-none py-1 text-center';
+            doneRow.textContent = item;
+            stack.appendChild(doneRow);
+          });
+
+          if (state.stage === 'pick') {
+            const cur = q.steps[state.stepIdx];
+            elStepTag.textContent = state.isFallbackGuided
+              ? `Hjälp-läge · Steg ${state.stepIdx + 1} av ${q.steps.length + 1}`
+              : `Steg ${state.stepIdx + 1} av ${q.steps.length + 1}`;
+            elStepTag.classList.remove('hidden');
+            elPrompt.textContent = 'Klicka på det räknesätt som ska räknas först.';
+            btnSubmit.classList.add('hidden');
+            stack.appendChild(renderFullExpressionRow(cur.parts, true, false));
+          } else if (state.stage === 'row') {
+            const cur = q.steps[state.stepIdx];
+            elStepTag.textContent = state.isFallbackGuided
+              ? `Hjälp-läge · Steg ${state.stepIdx + 1} av ${q.steps.length + 1}`
+              : `Steg ${state.stepIdx + 1} av ${q.steps.length + 1}`;
+            elStepTag.classList.remove('hidden');
+            elPrompt.textContent = q.skipPick
+              ? 'Skriv nästa rad (räkna ut ett steg i taget och kopiera resten).'
+              : 'Skriv hela nästa rad (räkna ut det steg du valde och kopiera resten).';
+            btnSubmit.classList.remove('hidden');
+
+            const plainCur = document.createElement('div');
+            plainCur.className = 'text-3xl font-normal text-slate-900 dark:text-white leading-none py-1 text-center';
+            plainCur.textContent = partsToCleanText(cur.parts);
+            stack.appendChild(plainCur);
+
+            const rowInp = document.createElement('input');
+            rowInp.id = 'rowInput';
+            rowInp.type = 'text';
+            rowInp.autocomplete = 'off';
+            rowInp.className = 'w-full max-w-[340px] text-center text-2xl font-normal tabular-nums px-3 py-1.5 rounded-xl border-2 border-indigo-400 bg-white dark:bg-slate-900 focus:outline-none focus:border-indigo-600';
+            attachSmartSpacing(rowInp);
+            stack.appendChild(rowInp);
+            stack.appendChild(buildSymbolBar(rowInp));
+            setTimeout(() => rowInp.focus(), 20);
+          } else {
+            elStepTag.textContent = 'Sista steget';
+            elStepTag.classList.remove('hidden');
+            elPrompt.textContent = 'Skriv det slutliga svaret.';
+            btnSubmit.classList.remove('hidden');
+
+            const ansInp = document.createElement('input');
+            ansInp.id = 'answerInput';
+            ansInp.type = 'text';
+            ansInp.inputMode = 'numeric';
+            ansInp.autocomplete = 'off';
+            ansInp.className = 'w-28 text-center text-2xl font-normal tabular-nums px-3 py-1.5 rounded-xl border-2 border-indigo-400 bg-white dark:bg-slate-900 focus:outline-none focus:border-indigo-600';
+            stack.appendChild(ansInp);
+            setTimeout(() => ansInp.focus(), 20);
+          }
+
+          elArea.appendChild(stack);
+          return;
+        }
+
+        // Phase 4 Direkt & Phase 5 Utmaning (notebook work)
+        elPrompt.textContent = '';
+        const noteBox = document.createElement('div');
+        noteBox.className = 'rounded-2xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/30 px-4 py-2.5 mb-3 flex items-center gap-3 text-left';
+        noteBox.innerHTML = `
+          <span class="text-xl shrink-0">✏️</span>
+          <div class="text-base font-medium text-amber-900 dark:text-amber-200 leading-snug">
+            Räkna steg för steg i ditt häfte — skriv bara svaret här.
+          </div>
+        `;
+        elArea.appendChild(noteBox);
+        btnSubmit.classList.remove('hidden');
+
+        const exprDiv = document.createElement('div');
+        exprDiv.className = 'text-4xl font-normal tabular-nums text-slate-900 dark:text-white mb-5 flex items-center justify-center w-full';
+        if (q.html) exprDiv.innerHTML = q.html;
+        else exprDiv.textContent = q.text;
+        elArea.appendChild(exprDiv);
+
+        const inpWrap = document.createElement('div');
+        inpWrap.className = 'w-full flex justify-center';
+        const input = document.createElement('input');
+        input.id = 'answerInput';
+        input.type = 'text';
+        input.inputMode = 'numeric';
+        input.autocomplete = 'off';
+        input.className = 'w-32 text-center text-2xl font-normal tabular-nums px-4 py-2 rounded-2xl border-2 border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 focus:outline-none focus:border-indigo-500 transition';
+        inpWrap.appendChild(input);
+        elArea.appendChild(inpWrap);
+        setTimeout(() => input.focus(), 20);
+      }
+
+      // ============================================================
+      // ANSWER CHECKING & SMART AUTO-OPEN
+      // ============================================================
+      function handleCorrect(msg) {
+        if (state.answered) return;
+        state.answered = true;
+        state.wrongStreak = 0;
+
+        const p = PHASES[state.currentPhase];
+        if (!state.isFallbackGuided) {
+          state.scores[p.id] = state.scores[p.id] + 1;
+        } else if (p.id === 4) {
+          // Queue a fresh version of the missed template 2 questions later for retention
+          const dueAt = state.qIndex + 2;
+          if (!state.reviewQueue.some(r => r.templateIdx === state.currentTemplateIdx)) {
+            state.reviewQueue.push({ templateIdx: state.currentTemplateIdx, dueAtQIndex: dueAt });
+          }
+        }
+        state.repeatSameTemplate = false;
+
+        const mastered = state.scores[p.id] >= p.target;
+        if (mastered && !state.completedPhases.includes(p.id)) {
+          state.completedPhases.push(p.id);
+          if (p.id + 1 < PHASES.length && !state.unlockedPhases.includes(p.id + 1)) {
+            state.unlockedPhases.push(p.id + 1);
+          }
+          if (p.id === 4) {
+            state.unlockedAll = true;
+            state.unlockedPhases = [0, 1, 2, 3, 4, 5];
+          }
+        }
+        saveState();
+        renderHeaderTabs();
+        renderProgress();
+        showFeedback(
+          state.isFallbackGuided
+            ? 'Bra! Du löste den steg för steg. Ingen poäng delas ut för hjälpläget — vi provar en liknande uppgift igen lite senare!'
+            : (msg || 'Rätt! Bra jobbat.'),
+          'ok'
+        );
+
+        btnSubmit.classList.add('hidden');
+        if (p.id === 4 && mastered && !state.masteryModalShown) {
+          state.masteryModalShown = true;
+          elMasteryModal.classList.remove('hidden');
+        }
+        if (mastered && p.id + 1 < PHASES.length) {
+          btnNextPhase.classList.remove('hidden');
+          btnStayPractice.classList.remove('hidden');
+        } else {
+          btnNext.classList.remove('hidden');
+        }
+      }
+
+      function handleWrong(hintText, mistakeType = 'priority') {
+        const p = PHASES[state.currentPhase];
+        const q = state.currentQ;
+        state.wrongOnCurrent += 1;
+        state.wrongStreak += 1;
+
+        if (p.penalty && !state.isFallbackGuided) {
+          state.scores[p.id] = Math.max(0, state.scores[p.id] - 1);
+        }
+
+        // In Direkt: after 2 wrong attempts, drop into guided line-by-line mode
+        if (p.id === 4 && !state.isFallbackGuided && state.wrongOnCurrent === 2 && q.steps) {
+          state.isFallbackGuided = true;
+          state.stepIdx = 0;
+          state.stage = 'pick';
+          state.completedRows = [];
+          saveState();
+          renderProgress();
+          renderQuestionBody();
+          showFeedback('Vi tar denna steg för steg tillsammans! (Ingen poäng räknas för hjälpläget.)', 'err');
+          return;
+        }
+
+        if (state.wrongOnCurrent === 2) {
+          if (mistakeType === 'arith') openDrawer('drawerTabell');
+          else openDrawer('drawerRegler');
+        }
+
+        if (state.wrongStreak >= 4) state.locked = true;
+
+        saveState();
+        renderProgress();
+        showFeedback(hintText || 'Inte riktigt. Försök igen.', 'err');
+      }
+
+      function submitAnswer() {
+        if (state.answered || state.locked) return;
+        const p = PHASES[state.currentPhase];
+        const q = state.currentQ;
+
+        if (p.id === 0 && q.type === 'cloze') {
+          let allSelected = true;
+          let allRight = true;
+          q.clozeParts.filter(x => x.id).forEach(part => {
+            const sel = elArea.querySelector(`select[data-cloze-id="${part.id}"]`);
+            if (!sel || !sel.value) allSelected = false;
+            else if (sel.value !== part.answer) allRight = false;
+          });
+          if (!allSelected) { showFeedback('Välj ett alternativ i varje lucka först.', 'err'); return; }
+          if (allRight) handleCorrect('Rätt!');
+          else handleWrong(q.hint, 'priority');
+          return;
+        }
+
+        if (p.id === 0 && q.type === 'sort') {
+          if (state.sortSelection.length < 4) {
+            showFeedback('Fyll alla fyra platserna i trappan till vänster.', 'err');
+            return;
+          }
+          const ok = q.correctOrder.every((val, i) => state.sortSelection[i] === val);
+          if (ok) handleCorrect('Rätt ordning!');
+          else handleWrong(q.hint, 'priority');
+          return;
+        }
+
+        const rowInp = document.getElementById('rowInput');
+        if (rowInp) {
+          const raw = rowInp.value.trim();
+          if (!raw) { showFeedback('Skriv hela nästa rad först.', 'err'); return; }
+          const cur = q.steps[state.stepIdx];
+          const normRaw = normalizeExpr(raw);
+          const okRow = Array.isArray(cur.expectedRow) ? cur.expectedRow.includes(normRaw) : normRaw === cur.expectedRow;
+          if (okRow) {
+            // Convert current interactive row to clean plain text — NO duplicate row!
+            state.completedRows.push(partsToCleanText(cur.parts));
+            if (state.stepIdx + 1 < q.steps.length) {
+              state.stepIdx += 1;
+              state.stage = q.skipPick ? 'row' : 'pick';
+            } else {
+              // Last guided row typed: also show its result row cleanly above the final answer box
+              state.completedRows.push(cur.displayRow);
+              state.stage = 'final';
+            }
+            hideFeedback();
+            renderQuestionBody();
+          } else {
+            handleWrong(cur.arithHint || 'Kontrollera din uträkning och att du kopierade resten av raden.', 'arith');
+          }
+          return;
+        }
+
+        const ansInp = document.getElementById('answerInput');
+        if (ansInp) {
+          const val = parseInt(ansInp.value.trim(), 10);
+          if (isNaN(val)) { showFeedback('Skriv ett tal först.', 'err'); return; }
+          if (val === q.answer) {
+            handleCorrect('Rätt! Snyggt uträknat.');
+          } else {
+            handleWrong(q.directHint || 'Inte riktigt. Kontrollera din uträkning.', q.steps ? 'arith' : 'priority');
+          }
+        }
+      }
+
+      // ============================================================
+      // EVENTS & SILENT TEACHER SHORTCUTS
+      // ============================================================
+      btnModalStay.addEventListener('click', () => {
+        elMasteryModal.classList.add('hidden');
+        state.qIndex += 1;
+        loadNextQuestion();
+      });
+      btnModalGo.addEventListener('click', () => {
+        elMasteryModal.classList.add('hidden');
+        state.currentPhase = 5;
+        state.qIndex = 0;
+        state.repeatSameTemplate = false;
+        loadNextQuestion();
+      });
+
+      btnSubmit.addEventListener('click', submitAnswer);
+      btnNext.addEventListener('click', () => {
+        if (!state.repeatSameTemplate) state.qIndex += 1;
+        loadNextQuestion();
+      });
+      btnStayPractice.addEventListener('click', () => {
+        if (!state.repeatSameTemplate) state.qIndex += 1;
+        loadNextQuestion();
+      });
+      btnNextPhase.addEventListener('click', () => {
+        if (state.currentPhase + 1 < PHASES.length) {
+          state.currentPhase += 1;
+          state.qIndex = 0;
+          state.repeatSameTemplate = false;
+          loadNextQuestion();
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { closeAllDrawers(); return; }
+
+        if (e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+          const k = e.key.toUpperCase();
+          if (k === 'U') {
+            e.preventDefault();
+            state.locked = false;
+            state.wrongStreak = 0;
+            saveState();
+            renderProgress();
+            return;
+          }
+          if (k === 'F') {
+            e.preventDefault();
+            if (!state.answered) handleCorrect('Rätt!');
+            else {
+              if (!state.repeatSameTemplate) state.qIndex += 1;
+              loadNextQuestion();
+            }
+            return;
+          }
+          if (k === 'L') {
+            e.preventDefault();
+            state.unlockedAll = true;
+            state.unlockedPhases = [0, 1, 2, 3, 4, 5];
+            if (state.currentPhase + 1 < PHASES.length) {
+              state.currentPhase += 1;
+              state.qIndex = 0;
+              state.repeatSameTemplate = false;
+            }
+            saveState();
+            loadNextQuestion();
+            return;
+          }
+          if (k === 'R') {
+            e.preventDefault();
+            localStorage.removeItem(STORAGE_KEY);
+            state = defaultState();
+            loadNextQuestion();
+            return;
+          }
+        }
+
+        if (e.key === 'Enter') {
+          if (state.answered) return;
+          if (!btnSubmit.classList.contains('hidden')) {
+            e.preventDefault();
+            submitAnswer();
+          }
+        }
+      });
+
+      initTheme();
+      buildMultGrid();
+      loadState();
+      loadNextQuestion();
+    })();
+  </script>
+</body>
+</html>
